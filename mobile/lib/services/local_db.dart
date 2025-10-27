@@ -120,6 +120,19 @@ class Outbox extends Table {
   TextColumn get lastError => text().nullable()();
 }
 
+class Alerts extends Table with SyncFields {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get title => text()(); // عنوان التنبيه
+  TextColumn get content => text()(); // محتوى التنبيه
+  TextColumn get priority => text()(); // مستوى الأولوية: high, medium, low
+  TextColumn get alertType => text()(); // نوع التنبيه: general, maintenance, system, etc.
+  TextColumn get targetShift => text()(); // النوبة المستهدفة: morning, evening, night, all
+  IntColumn get isRead => integer().withDefault(const Constant(0))(); // مقروء أم لا
+  IntColumn get isActive => integer().withDefault(const Constant(1))(); // فعال أم لا
+  IntColumn get expiresAt => integer().nullable()(); // تاريخ انتهاء الصلاحية
+  TextColumn get createdBy => text()(); // منشئ التنبيه
+}
+
 class SyncState extends Table {
   IntColumn get id => integer().withDefault(const Constant(1))();
   IntColumn get lastServerTs => integer().withDefault(const Constant(0))();
@@ -139,13 +152,14 @@ class SyncState extends Table {
   Expenses,
   CashTransactions,
   Payments,
+  Alerts,
   Outbox,
   SyncState,
 ])
 class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(_open());
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -165,6 +179,10 @@ class AppDatabase extends _$AppDatabase {
             await m.database.customStatement('INSERT INTO rooms (room_number, type, price, status, image_url, local_uuid, server_id, created_at, updated_at, deleted_at, last_modified, version, origin) '
                 'SELECT room_number, type, price, status, image_url, local_uuid, server_id, created_at, updated_at, deleted_at, last_modified, version, origin FROM rooms_old');
             await m.database.customStatement('DROP TABLE rooms_old');
+          }
+          // إضافة جدول التنبيهات العامة في النسخة 4
+          if (from < 4) {
+            await m.createTable(alerts);
           }
         },
       );
